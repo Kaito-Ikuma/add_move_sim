@@ -27,7 +27,7 @@ def select_pair(rows):
     return min(eligible, key=lambda r: (-int(r["classification_l1"]), int(r["nd"]))), "stops_l1"
 
 
-def write_html(path, panels, seed, h, title="同じ移動時刻で Nd を比較"):
+def write_html(path, panels, seed, h, title="同じ移動時刻で Nd を比較", subtitle=None):
     documents = []
     for data in panels:
         html = render_html(data).replace('</style>', '''
@@ -43,6 +43,7 @@ section{margin:5px 0;padding:8px}
 </style>''')
         label = escape(data["run_id"], quote=True)
         documents.append(f'<iframe title="{label}" srcdoc="{escape(html, quote=True)}"></iframe>')
+    context = subtitle if subtitle is not None else f"seed {seed} ｜ h={h:g} ｜ 移動1試行 = 1秒"
     head = f"""<!doctype html>
 <html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(title)}</title>
@@ -56,8 +57,8 @@ iframe{{width:100%;height:480px;border:1px solid #9cb6bd;border-radius:7px}}
 @media(max-width:850px){{main{{grid-template-columns:1fr}}}}
 </style>
 <h1>{escape(title)}</h1>
-<p>seed {seed} ｜ h={h:g} ｜ 移動1試行 = 1秒</p>
-<p>固定ID順の社会層では、移動試行に使った意思を表示します。破線は退出済みです。</p>
+<p>{escape(context)}</p>
+<p>上段は固定ID順に、移動試行に使った意思を表示します。破線は退出済みです。</p>
 <div class="controls"><button id="play">再生</button><button id="pause">一時停止</button>
 <button id="next">1試行進む</button>
 <label>t=<input id="time" type="number" min="0" max="{len(panels[0]['frames']) - 1}" value="0"></label>

@@ -93,3 +93,18 @@ python3 -B density_relaxation.py
 ```
 
 [仕様対応表](outputs/density/spec.md)、[既存条件の退出時間分解](outputs/density/legacy.md)、[密度比較の結果表](outputs/density/results.md)、[緩和の結果](outputs/density/relaxation/results.md)。初期個人位置・ID別停止人回・退出時刻は `outputs/density/people.csv`、条件別集計は `conditions.csv`。発表例の再生成は `render` のみで実行できる。緩和検算は隣接リポジトリの `シミュレーション/1d_long_range_spinodal/simulations/local_gaussian_closure` と NumPy・SciPy に依存する。
+
+## 有限停止が後方へ伝わる時刻と退出遅延
+
+[研究メモ・手計算・結果表](outputs/stop_propagation/results.md) と [連続／分散停止の同期再生](outputs/stop_propagation/compare.html)。Matplotlib が利用できる Python 3.10 以上で、次を順に実行する。今回の端末では最初に `export PATH=/opt/homebrew/Caskroom/miniforge/base/bin:$PATH` とした。
+
+```sh
+python3 -B -m unittest -v
+python3 -B stop_propagation.py pairs
+python3 -B stop_propagation.py singles
+python3 -B stop_propagation.py groups
+python3 -B stop_propagation.py render
+python3 -B stop_propagation.py natural
+```
+
+出力先は `outputs/stop_propagation/`。単独介入は同じ密度の全員＋対照と比較し、複数介入はその対照と単独介入の両方に照合する。自然停止の解除は既存の全員の意思履歴を読み、移動許可だけを変更する。

@@ -1,0 +1,5 @@
+M,center_from_rear,followers,target_delay,delayed,sum_delay,fraction_delayed,mean_delay,base_clearance,case_clearance,clearance_delta
+24,12,11,12,11,132,1,12,63,75,12
+48,24,23,12,23,276,1,12,111,123,12
+96,48,47,12,47,564,1,12,207,219,12
+192,96,95,12,95,1140,1,12,399,411,12

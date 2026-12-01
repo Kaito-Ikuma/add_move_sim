@@ -5,6 +5,7 @@ __pycache__/
 .coverage
 .coverage.*
 htmlcov/
+.csv
 
 # ローカルの仮想環境と環境変数ファイル
 .venv/
