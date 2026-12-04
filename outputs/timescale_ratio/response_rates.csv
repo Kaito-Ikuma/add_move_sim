@@ -1,0 +1,5 @@
+eps,seeds,responding,response_fraction,persistent,persistent_fraction,phase_pairs,silent,rejoined,phase_shift,other_attractor,unresolved
+0.01,64,7,0.109375,3,0.046875,122,110,4,8,0,0
+0.03,64,19,0.296875,10,0.15625,122,96,10,11,5,0
+0.05,64,28,0.4375,14,0.21875,122,80,19,14,9,0
+0.1,64,40,0.625,22,0.34375,122,57,26,24,15,0

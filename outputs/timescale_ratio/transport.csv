@@ -1,0 +1,16 @@
+run,seed,h,Nd,span,period,phases,pre_phases,response_classes,mean_H_at_Nd,mean_R_at_Nd,longest_intention,intention,blocks,pure_blocks,first_exit,exits200,final,blocker
+field-101-h0.35-nd1,101,0.35,1,0,1,0,0,other_attractor,1.0,1.0,200,1005,3640,64,,0,0,P24
+field-101-h0.35-nd2,101,0.35,2,0,1,0,0,other_attractor,2.0,2.0,200,1000,3645,64,,0,0,P24
+field-101-h0.35-nd4,101,0.35,4,0,1,0,0,other_attractor,3.0,3.0,200,1000,3645,64,,0,0,P24
+field-102-h0.00-nd1,102,0.0,1,0,2,0 1,1 0,unmatched,,,200,1670,383,82,35,16,16,P08
+field-102-h0.00-nd2,102,0.0,2,0,2,1,0,unmatched,,,200,2199,2562,82,,0,0,P24
+field-102-h0.00-nd4,102,0.0,4,0,2,1,0,unmatched,,,200,2200,2564,82,,0,0,P24
+field-102-h0.35-nd1,102,0.35,1,0,4,0 1 2 3,3 0 1 2,silent silent silent silent,0.0,,200,403,1195,82,18,16,16,P08
+density-102-h0.35-nd1-span96,102,0.35,1,96,4,0 1 2 3,3 0 1 2,silent silent silent silent,0.0,,200,403,1115,0,17,16,16,P08
+density-102-h0.35-nd1-span48,102,0.35,1,48,4,0 1 2 3,3 0 1 2,silent silent silent silent,0.0,,200,403,1184,0,17,16,16,P08
+density-102-h0.35-nd1-span32,102,0.35,1,32,4,0 1 2 3,3 0 1 2,silent silent silent silent,0.0,,200,403,1273,192,17,16,16,P08
+field-102-h0.35-nd2,102,0.35,2,0,4,0 2,3 1,silent silent,0.0,,200,400,1198,82,18,16,16,P08
+field-102-h0.35-nd4,102,0.35,4,0,4,2,1,silent,0.0,,200,400,1210,82,18,16,16,P08
+field-103-h0.35-nd1,103,0.35,1,0,1,0,0,rejoined,1.0,1.0,200,1395,3305,40,,0,0,P24
+field-103-h0.35-nd2,103,0.35,2,0,1,0,0,rejoined,0.0,0.0,200,1397,3307,40,,0,0,P24
+field-103-h0.35-nd4,103,0.35,4,0,1,0,0,rejoined,0.0,0.0,200,1399,3311,40,,0,0,P24
