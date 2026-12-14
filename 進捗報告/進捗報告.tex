@@ -1,0 +1,521 @@
+% !TeX program = xelatex
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath,amssymb,pict2e,xcolor}
+\usepackage{xeCJK}
+\IfFontExistsTF{Noto Serif CJK JP}
+  {\setCJKmainfont{Noto Serif CJK JP}}
+  {\IfFontExistsTF{Hiragino Mincho ProN}
+    {\setCJKmainfont{Hiragino Mincho ProN}}
+    {\setCJKmainfont{HaranoAjiMincho-Regular.otf}}}
+\usepackage{longtable,booktabs,array,calc}
+\usepackage[unicode,hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\emergencystretch}{3em}
+\setcounter{secnumdepth}{-1}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+\title{一次元意思決定・移動モデルの数値計算進捗報告}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\section*{理論式から一回の移動試行を組み立てる}
+添付模式図「長距離意思決定と一次元排他移動」の2--4頁を，数値計算で実行する順にたどる。一人に二つの座標を与える。$\alpha$ は初期順序で固定した人の番号，$y_\alpha$ はその時点で占める通路セルである。意思を決める際は前者を，前進できるかを判定する際は後者を参照する。
+
+\textbf{1．初期化時に社会的な参照先を保存する。}
+\texttt{decisions.py} の \texttt{ring\_kernel} は各人について左右 $r=1,\ldots,R$ 人のIDを周期境界で求め，重み
+\[
+K_{\pm r}=\frac{r^{-(1+\sigma)}}{2\sum_{s=1}^{R}s^{-(1+\sigma)}}
+\]
+を保存する。分母の2は左右両側を合計するためである。\texttt{SocialRing} はしきい値 $\phi_\alpha$ と有向結合 $J_{\alpha\beta}=\mu_\alpha+\sigma_J\xi_{\alpha\beta}$ を標本ごとに一度設定する。その後，歩行により人と人との間隔が変わっても同じ参照先と結合を使う。
+
+\textbf{2．旧意思を読み，全員の次の意思を同時に決める。}
+\texttt{SocialRing.update} は固定IDごとに
+\[
+ H_\alpha(n)=h-\phi_\alpha+
+ \sum_\beta K_{\alpha\beta}J_{\alpha\beta}S_\beta(n)
+\]
+を計算する。正なら次の意思を $+1$，負なら $-1$ とし，厳密にゼロなら旧意思を保持する。右辺には全員の更新前の値を使う。退出者の意思も更新するため，退出により他者の参照先が欠けることはない。
+
+\textbf{3．最後の意思を一度だけ移動に渡す。}
+\texttt{coupled.run} は移動済み試行数 $t$ を起点に，位置を保ったまま意思更新を $N_{\rm d}$ 回行う。例えば $N_{\rm d}=3$ なら，最初の移動入力は $S(3)$，次は $S(6)$ である。模式図3頁の $\widetilde S(t)=S((t+1)N_{\rm d})$ は，本文で試行を1から数えたときの「第 $t+1$ 試行の入力」に相当する。
+
+\textbf{4．旧配置を見て前進・停止・退出を記録する。}
+\texttt{movement.py} の \texttt{Corridor.step} は試行開始時の占有から移動量を決める。前方者がいる場合，空きセル数 $g_\alpha=y_{\alpha+1}-y_\alpha-1$ に対し
+\[
+ v_\alpha=\frac{1+\widetilde S_\alpha}{2}\,\mathbf{1}_{g_\alpha\ge1},
+ \qquad y'_\alpha=y_\alpha+v_\alpha .
+\]
+例えばセル2と3の二人がともに前進意思を持ち，セル4が空なら，更新後はセル2と4になる。前の人がこの回に空けるセル3へ後ろの人が進めるのは次の試行である。先頭は前進可能とし，$L+1$ に達した人を退出として記録する。試行直前の在系者を意思停止，排他停止，実移動に分類し，出口を越えた人数を累積する（模式図6頁）。
+
+\textbf{この実装と後続のグラフの関係。}
+閉包の計算（図1・2）では連続な平均意思に微小な余弦摂動を置き，写像を反復して同じ余弦に射影する。その振幅を第 $N_{\rm d}$ 更新で読めば，次の移動時刻に残る割合を得る。二値模型の計算では，各人の $\pm1$ を上記の手順で更新し，同じ乱れと初期状態を持つ二系列に対する外場パルスの有無を比較する。図3の非一様モードは有限核から計算した予測である。
+
+\small 実装：\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/decisions.py}{意思更新}，
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/coupled.py}{二つの時計の接続}，
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/movement.py}{同期排他移動}。
+同期交通模型の背景：\href{https://doi.org/10.1103/PhysRevE.60.197}{Fukś (1999)}。\normalsize
+\clearpage
+
+
+\section{意思の緩和は、次の移動試行に間に合うか}\label{ux610fux601dux306eux7de9ux548cux306fux6b21ux306eux79fbux52d5ux8a66ux884cux306bux9593ux306bux5408ux3046ux304b}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+問い
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+判定と直接の根拠
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+A　同じ意思軌道で時計を変える &
+支持。現行閉包の一様摂動（初期振幅0.001）の残留率は Nd=4, 8, 16
+で40.53\%, 16.43\%,
+2.70\%。緩和時間と一移動試行間隔が等しくなる境界は4と8の間、残留5\%以下は測定した時計のうち16で達成した。 \\
+B　時計を固定して臨界減速に近づく &
+支持。B=2、Nd=16でスピノーダルまでの距離\ensuremath{\delta}を0.2から0.00001に縮めると、実測残留率は0.000000430から0.9252へ増えた。等時間の交差を挟む実測距離は0.0015784254〜0.0015785084。 \\
+C　二値模型の緩和と輸送 &
+一様パルス0.05に28/64標本が応答し、14/64標本に持続応答があった。応答は短時間の完全再一致・位相ずれ・別のアトラクタに分かれ、共通の指数緩和時間は同定できない。自然軌道では同じ周期2から16人退出と0人退出が生じ、読み取る位相と停止者の位置で説明できた。 \\
+\end{longtable}
+
+\subsection{時計と測定量}\label{ux6642ux8a08ux3068ux6e2cux5b9aux91cf}
+
+移動試行間隔 \ensuremath{\Delta}tm=1 を時間単位とし、意思更新間隔は
+\ensuremath{\Delta}td=1/Nd。自然軌道では移動試行 t の直前に n=t Nd まで更新する。閉包の
+n=0 は固定点に摂動を置いた直後、二値実験の n=0
+は一回だけ場を変えた更新が済み、元の外場での最初の自由更新に入る直前である。実際の初歩までの試行数、退出までの試行数、隣接までの試行数は別の観測量として扱った。
+
+理論の出典はローカルの研究ノート対応版。§9 (9.11)、§10および付録E
+(E.1--E.6)
+に従う。固定点の周りで写像を一次展開し、規格化対称核の固有モードに射影すると、一更新で振幅に
+\(\lambda(q)=G^{\prime}(u_*)\sum_r w(r)\cos(qr)\) が掛かる（左右を含めて重みの和は1）。これを n
+回合成すると
+\(\lvert A(n)/A(0)\rvert=\lvert\lambda\rvert^n\)。自然対数を取り、傾きを
+\ensuremath{-}1/n\_rel と同定すれば n\_rel=1/(\ensuremath{-}ln\textbar \ensuremath{\lambda}\textbar)。物理時間では
+\ensuremath{\tau}dec=n\_rel \ensuremath{\Delta}td なので \ensuremath{\varepsilon}=\ensuremath{\tau}dec/\ensuremath{\Delta}tm=n\_rel/Nd。第Nd更新での残留は
+exp(\ensuremath{-}1/\ensuremath{\varepsilon})。従って等時間は R=1/e\ensuremath{\approx}0.367879、5\%以下には \ensuremath{\varepsilon}\ensuremath{\leq}1/ln20\ensuremath{\approx}0.3338
+が必要になる。この導出は安定な単一指数モードに対するものである。研究ノート
+
+\subsection{A　現行閉包での時計の検算}\label{a-ux73feux884cux9589ux5305ux3067ux306eux6642ux8a08ux306eux691cux7b97}
+
+固定IDのリング24点、半径4、重みは距離の\ensuremath{-}1.2乗に比例する。\ensuremath{\mu}=\ensuremath{\sigma}eff=0.45、平均しきい値と場は0。一様固定点は0、B=2\ensuremath{\mu}/(\(\sqrt{2\pi}\)\ensuremath{\sigma}eff)=0.797885。k=0,1（q=2\ensuremath{\pi}k/24）それぞれに3振幅の余弦を置き、非線形の空間写像を32回反復した。毎更新の偏差と初期余弦の内積を余弦の二乗和で割り、符号を保って射影した。6軌道の同じ各列からNd=1,2,3,4,8,16を読み、36件を比較した。
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1304}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1739}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1739}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1739}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1739}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 10\tabcolsep) * \real{0.1739}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+k、振幅0.001
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+保存された一更新比
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+時系列推定 n\_rel（意思更新）
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Nd=4のR
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Nd=8のR
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+Nd=16のR
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0 & 0.79788443 & 4.428867 & 0.405285 & 0.164256 & 0.026980 \\
+1 & 0.68594034 & 2.652769 & 0.221384 & 0.049011 & 0.002402 \\
+\end{longtable}
+
+n=0\ldots32の log\textbar A\textbar{}
+に切片付き最小二乗直線を当て、負の傾きの逆数を取った。全採用点で
+\textbar A\textbar\textgreater\(10^{-14}\)。CSVでは実測A・R、傾きからの n\_fit
+と \ensuremath{\varepsilon}、既存の有限振幅一更新比を累乗した R\_pred と n\_pred
+を別列にした。一様モードの n\_fit は振幅0.01, 0.003, 0.001で4.428856,
+4.428867,
+4.428867。B\textless1のこの測定は、時計の換算と射影法の検算である。\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/closure_trace.csv}{振幅列}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/closure.csv}{比較表}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/clock.svg}{図1　応答と移動時刻}
+
+\begin{center}\begin{minipage}{0.93\linewidth}\small\textbf{図1　意思更新を何回待てば十分に緩和するか}\par 次の移動までに残る振幅（\%）\par\centering\setlength{\unitlength}{1mm}\begin{picture}(135,47)(-10,-8)
+\put(-2.000,0.000){\makebox(0,0)[r]{\scriptsize 0}}
+\put(0.000,0.000){\color{black!20}\line(1,0){115}}
+\put(-2.000,8.500){\makebox(0,0)[r]{\scriptsize 25}}
+\put(0.000,8.500){\color{black!20}\line(1,0){115}}
+\put(-2.000,17.000){\makebox(0,0)[r]{\scriptsize 50}}
+\put(0.000,17.000){\color{black!20}\line(1,0){115}}
+\put(-2.000,25.500){\makebox(0,0)[r]{\scriptsize 75}}
+\put(0.000,25.500){\color{black!20}\line(1,0){115}}
+\put(-2.000,34.000){\makebox(0,0)[r]{\scriptsize 100}}
+\put(0.000,34.000){\color{black!20}\line(1,0){115}}
+\put(0.000,12.510){\color{black!65}\line(1,0){115}}
+\put(116.000,12.510){\makebox(0,0)[l]{$1/e$}}
+\put(0.000,-3.000){\makebox(0,0){\scriptsize 0}}
+\put(28.750,-3.000){\makebox(0,0){\scriptsize 4}}
+\put(57.500,-3.000){\makebox(0,0){\scriptsize 8}}
+\put(86.250,-3.000){\makebox(0,0){\scriptsize 12}}
+\put(115.000,-3.000){\makebox(0,0){\scriptsize 16}}
+{\color{blue!70!black}
+\Line(0.000,34.000)(7.188,27.128)
+\Line(7.188,27.128)(14.375,21.645)
+\Line(14.375,21.645)(21.562,17.270)
+\Line(21.562,17.270)(28.750,13.780)
+\Line(28.750,13.780)(35.938,10.995)
+\Line(35.938,10.995)(43.125,8.772)
+\Line(43.125,8.772)(50.312,6.999)
+\Line(50.312,6.999)(57.500,5.585)
+\Line(57.500,5.585)(64.688,4.456)
+\Line(64.688,4.456)(71.875,3.555)
+\Line(71.875,3.555)(79.062,2.837)
+\Line(79.062,2.837)(86.250,2.263)
+\Line(86.250,2.263)(93.438,1.806)
+\Line(93.438,1.806)(100.625,1.441)
+\Line(100.625,1.441)(107.812,1.150)
+\Line(107.812,1.150)(115.000,0.917)
+\put(0.000,34.000){\circle*{1.1}}
+\put(7.188,27.128){\circle*{1.1}}
+\put(14.375,21.645){\circle*{1.1}}
+\put(21.562,17.270){\circle*{1.1}}
+\put(28.750,13.780){\circle*{1.1}}
+\put(35.938,10.995){\circle*{1.1}}
+\put(43.125,8.772){\circle*{1.1}}
+\put(50.312,6.999){\circle*{1.1}}
+\put(57.500,5.585){\circle*{1.1}}
+\put(64.688,4.456){\circle*{1.1}}
+\put(71.875,3.555){\circle*{1.1}}
+\put(79.062,2.837){\circle*{1.1}}
+\put(86.250,2.263){\circle*{1.1}}
+\put(93.438,1.806){\circle*{1.1}}
+\put(100.625,1.441){\circle*{1.1}}
+\put(107.812,1.150){\circle*{1.1}}
+\put(115.000,0.917){\circle*{1.1}}
+}
+{\color{orange!80!black}
+\Line(0.000,34.000)(7.188,23.322)
+\Line(7.188,23.322)(14.375,15.997)
+\Line(14.375,15.997)(21.562,10.973)
+\Line(21.562,10.973)(28.750,7.527)
+\Line(28.750,7.527)(35.938,5.163)
+\Line(35.938,5.163)(43.125,3.542)
+\Line(43.125,3.542)(50.312,2.429)
+\Line(50.312,2.429)(57.500,1.666)
+\Line(57.500,1.666)(64.688,1.143)
+\Line(64.688,1.143)(71.875,0.784)
+\Line(71.875,0.784)(79.062,0.538)
+\Line(79.062,0.538)(86.250,0.369)
+\Line(86.250,0.369)(93.438,0.253)
+\Line(93.438,0.253)(100.625,0.174)
+\Line(100.625,0.174)(107.812,0.119)
+\Line(107.812,0.119)(115.000,0.082)
+\put(0.000,34.000){\circle*{1.1}}
+\put(7.188,23.322){\circle*{1.1}}
+\put(14.375,15.997){\circle*{1.1}}
+\put(21.562,10.973){\circle*{1.1}}
+\put(28.750,7.527){\circle*{1.1}}
+\put(35.938,5.163){\circle*{1.1}}
+\put(43.125,3.542){\circle*{1.1}}
+\put(50.312,2.429){\circle*{1.1}}
+\put(57.500,1.666){\circle*{1.1}}
+\put(64.688,1.143){\circle*{1.1}}
+\put(71.875,0.784){\circle*{1.1}}
+\put(79.062,0.538){\circle*{1.1}}
+\put(86.250,0.369){\circle*{1.1}}
+\put(93.438,0.253){\circle*{1.1}}
+\put(100.625,0.174){\circle*{1.1}}
+\put(107.812,0.119){\circle*{1.1}}
+\put(115.000,0.082){\circle*{1.1}}
+}\end{picture}\par 意思更新回数 $n$（移動時刻では $n=N_{\rm d}$）\par\raggedright 青は一様モード，橙は最長波長の非一様モードの実測。横線を下回ると一緩和時間以上が経過している。\end{minipage}\end{center}
+\subsection{B　固定Ndでのスピノーダル交差}\label{b-ux56faux5b9andux3067ux306eux30b9ux30d4ux30ceux30fcux30c0ux30ebux4ea4ux5dee}
+
+関連実装のBの定義から、B=2、\ensuremath{\sigma}eff=1で\ensuremath{\mu}=\(\sqrt{2\pi}\)=2.506628。平均しきい値0。既存の連立根探索で
+\(G(u;h)-u=0\)、\(G^{\prime}(u;h)-1=0\) を解き、非避難側から場を上げた枝の
+hsp=0.73005415447 を得た。各 h=hsp\ensuremath{-}\ensuremath{\delta}
+で下側の安定根を既存の枝ソルバーで準備。全555件で
+0\textless \ensuremath{\lambda}\textless1、固定点残差の最大3.34\ensuremath{\times}\(10^{-16}\)以下。規格化核の和は許容差\(10^{-14}\)で1、一様入力なら畳み込みはその入力自身になる。Nd=16の全点について24成分空間写像と一様スカラー写像の最終値の差が\(10^{-13}\)未満であることを検査した。
+
+固定した場で u*
+に正方向の振幅\(10^{-5}\)、\(10^{-6}\)、\(10^{-7}\)を加え、自由発展後の偏差を直接測った。枝反転は0件。各(Nd,振幅)で
+\ensuremath{\delta}=\(10^{-5}\)\ldots0.2
+の対数等間隔24点を先に走らせ、\textbf{実測R}が1/eを挟んだ二点を13回細分した。独立に固定点導関数を使い
+Nd(\ensuremath{-}ln \ensuremath{\lambda})=1
+の根を求めた。最小振幅での比較は下表の通り。区間端は掲載桁に丸めた。
+
+\begin{longtable}[]{@{}rrrr@{}}
+\toprule\noalign{}
+Nd & 実測\ensuremath{\delta}の下端 & 実測\ensuremath{\delta}の上端 & \ensuremath{\lambda}による交差予測 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+4 & 0.02202532 & 0.02202648 & 0.02202567 \\
+8 & 0.006020859 & 0.006021175 & 0.006020927 \\
+16 & 0.0015784254 & 0.0015785084 & 0.0015784248 \\
+32 & 0.0004044028 & 0.0004044241 & 0.0004044133 \\
+64 & 0.0001023710 & 0.0001023764 & 0.0001023743 \\
+\end{longtable}
+
+Nd=16の下端でR=0.367879960、上端で0.367870059。\ensuremath{\delta}=\(10^{-5}\)では時系列推定
+n\_fit=205.67更新、\ensuremath{\varepsilon}\ensuremath{\approx}12.85で一移動間隔を超えた。n\_fitは各点でn=0\ldots Ndの全振幅が\(10^{-14}\)より大きい場合に記録した。Nd=64の下端は摂動を小さくする順に0.0001024948、0.0001023817、0.0001023710へ動いた。有限振幅側の交差と微分極限に小差が残る。
+
+§16 (16.3--16.10) の近似の根拠は、非退化折返点で F=G\ensuremath{-}u と F\ensuremath{{}_u}
+がともにゼロになることにある。一次の場の項と二次の状態の項を残すと
+\(0\approx-F_h\delta+F_{uu}(u-u_{\rm sp})^2/2\)。従って
+\textbar u\ensuremath{-}usp\textbar\ensuremath{\propto}\(\sqrt{\delta}\)。導関数を展開すれば安定側で 1\ensuremath{-}\ensuremath{\lambda}\ensuremath{\approx}C\(\sqrt{\delta}\)、さらに
+\ensuremath{-}ln \ensuremath{\lambda}\ensuremath{\approx}1\ensuremath{-}\ensuremath{\lambda}。交差条件に代入して Nd C\(\sqrt{\delta}\)\ensuremath{\approx}1、すなわち \ensuremath{\delta}\ensuremath{\times}\ensuremath{\propto}\(N_{\rm d}^{-2}\)
+を得る。実測区間の幾何平均を使った隣接2点の対数傾きは順に\ensuremath{-}1.871、\ensuremath{-}1.931、\ensuremath{-}1.965、\ensuremath{-}1.982。対数直線の窓を4--64、8--64、16--64と変えると傾きは\ensuremath{-}1.939、\ensuremath{-}1.960、\ensuremath{-}1.973。近接側ほど漸近予測に近づくが、5点・一様モード・単一サイズでの検証である。\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/spinodal_trace.csv}{全応答列}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/spinodal.csv}{固定点・実測・予測}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/crossings.csv}{両側実測区間}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/slowdown.svg}{図2　固定時計の残留率}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/scaling.svg}{図3　交差距離}
+
+\begin{center}\begin{minipage}{0.93\linewidth}\small\textbf{図2　移動時計を固定したときの臨界減速}\par 次の移動までに残る振幅（\%）\par\centering\setlength{\unitlength}{1mm}\begin{picture}(135,47)(-10,-8)
+\put(-2.000,0.000){\makebox(0,0)[r]{\scriptsize 0}}
+\put(0.000,0.000){\color{black!20}\line(1,0){115}}
+\put(-2.000,8.500){\makebox(0,0)[r]{\scriptsize 25}}
+\put(0.000,8.500){\color{black!20}\line(1,0){115}}
+\put(-2.000,17.000){\makebox(0,0)[r]{\scriptsize 50}}
+\put(0.000,17.000){\color{black!20}\line(1,0){115}}
+\put(-2.000,25.500){\makebox(0,0)[r]{\scriptsize 75}}
+\put(0.000,25.500){\color{black!20}\line(1,0){115}}
+\put(-2.000,34.000){\makebox(0,0)[r]{\scriptsize 100}}
+\put(0.000,34.000){\color{black!20}\line(1,0){115}}
+\put(0.000,12.510){\color{black!65}\line(1,0){115}}
+\put(116.000,12.510){\makebox(0,0)[l]{$1/e$}}
+\put(0.000,-3.000){\makebox(0,0){\scriptsize $10^{-5}$}}
+\put(26.000,-3.000){\makebox(0,0){\scriptsize $10^{-4}$}}
+\put(52.000,-3.000){\makebox(0,0){\scriptsize $10^{-3}$}}
+\put(78.000,-3.000){\makebox(0,0){\scriptsize $10^{-2}$}}
+\put(104.000,-3.000){\makebox(0,0){\scriptsize $10^{-1}$}}
+{\color{blue!70!black}
+\Line(0.000,31.455)(4.862,30.871)
+\Line(4.862,30.871)(9.724,30.162)
+\Line(9.724,30.162)(14.586,29.303)
+\Line(14.586,29.303)(19.448,28.270)
+\Line(19.448,28.270)(24.310,27.037)
+\Line(24.310,27.037)(29.172,25.579)
+\Line(29.172,25.579)(34.034,23.874)
+\Line(34.034,23.874)(38.896,21.909)
+\Line(38.896,21.909)(43.758,19.686)
+\Line(43.758,19.686)(48.620,17.225)
+\Line(48.620,17.225)(53.482,14.579)
+\Line(53.482,14.579)(55.913,13.211)
+\Line(55.913,13.211)(57.129,12.522)
+\Line(57.129,12.522)(57.148,12.511)
+\Line(57.148,12.511)(57.153,12.509)
+\Line(57.153,12.509)(57.154,12.508)
+\Line(57.154,12.508)(57.154,12.508)
+\Line(57.154,12.508)(57.155,12.507)
+\Line(57.155,12.507)(57.157,12.506)
+\Line(57.157,12.506)(57.167,12.501)
+\Line(57.167,12.501)(57.205,12.479)
+\Line(57.205,12.479)(57.281,12.436)
+\Line(57.281,12.436)(57.433,12.350)
+\Line(57.433,12.350)(57.737,12.177)
+\Line(57.737,12.177)(58.344,11.832)
+\Line(58.344,11.832)(63.206,9.106)
+\Line(63.206,9.106)(68.068,6.551)
+\Line(68.068,6.551)(72.931,4.324)
+\Line(72.931,4.324)(77.793,2.554)
+\Line(77.793,2.554)(82.655,1.306)
+\Line(82.655,1.306)(87.517,0.553)
+\Line(87.517,0.553)(92.379,0.182)
+\Line(92.379,0.182)(97.241,0.043)
+\Line(97.241,0.043)(102.103,0.006)
+\Line(102.103,0.006)(106.965,0.000)
+\Line(106.965,0.000)(111.827,0.000)
+\put(0.000,31.455){\circle*{1.1}}
+\put(4.862,30.871){\circle*{1.1}}
+\put(9.724,30.162){\circle*{1.1}}
+\put(14.586,29.303){\circle*{1.1}}
+\put(19.448,28.270){\circle*{1.1}}
+\put(24.310,27.037){\circle*{1.1}}
+\put(29.172,25.579){\circle*{1.1}}
+\put(34.034,23.874){\circle*{1.1}}
+\put(38.896,21.909){\circle*{1.1}}
+\put(43.758,19.686){\circle*{1.1}}
+\put(48.620,17.225){\circle*{1.1}}
+\put(53.482,14.579){\circle*{1.1}}
+\put(55.913,13.211){\circle*{1.1}}
+\put(57.129,12.522){\circle*{1.1}}
+\put(57.148,12.511){\circle*{1.1}}
+\put(57.153,12.509){\circle*{1.1}}
+\put(57.154,12.508){\circle*{1.1}}
+\put(57.154,12.508){\circle*{1.1}}
+\put(57.155,12.507){\circle*{1.1}}
+\put(57.157,12.506){\circle*{1.1}}
+\put(57.167,12.501){\circle*{1.1}}
+\put(57.205,12.479){\circle*{1.1}}
+\put(57.281,12.436){\circle*{1.1}}
+\put(57.433,12.350){\circle*{1.1}}
+\put(57.737,12.177){\circle*{1.1}}
+\put(58.344,11.832){\circle*{1.1}}
+\put(63.206,9.106){\circle*{1.1}}
+\put(68.068,6.551){\circle*{1.1}}
+\put(72.931,4.324){\circle*{1.1}}
+\put(77.793,2.554){\circle*{1.1}}
+\put(82.655,1.306){\circle*{1.1}}
+\put(87.517,0.553){\circle*{1.1}}
+\put(92.379,0.182){\circle*{1.1}}
+\put(97.241,0.043){\circle*{1.1}}
+\put(102.103,0.006){\circle*{1.1}}
+\put(106.965,0.000){\circle*{1.1}}
+\put(111.827,0.000){\circle*{1.1}}
+}\end{picture}\par スピノーダルまでの距離 $\delta$（対数軸）\par\raggedright $N_{\rm d}=16$。左ほどスピノーダルに近く，一様摂動が次の移動まで強く残る。点は実測値で，横線との交差は $\delta\simeq0.00158$。\end{minipage}\end{center}
+\subsection{C　固定乱れの二値模型}\label{c-ux56faux5b9aux4e71ux308cux306eux4e8cux5024ux6a21ux578b}
+
+既存の make\_sample
+を使い、固定IDに割り当てた有向乱れ・初期意思・周期位相を条件内で共有した。M=24、R=4、\ensuremath{\sigma}=0.2、h=0.35。結合乱れの平均・標準偏差パラメータは既存の
+Disorder(0.45,0.25,0,0.45,0.7,seed)。seed+1000の乱数器でまず初期セル24個、次に初期意思を引く。移動後・退出後も社会ノードを保持する。粒子から場へのフィードバックはない。周期探索は4,096更新を上限とした。
+
+予備のseed
+101--103で全周期位相を測定。余弦パルスの既存18比較すべてで反転数と符号付き射影が一致した（seed
+101・振幅0.03で1人、0.117851）。一様パルスの応答は各振幅で0/3、1/3、2/3。合計36位相対の予備計算は約0.040秒だったため、追加61標本と強めの振幅0.10を本計算前に設定した。\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/pilot.csv}{予備結果}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/sampling.json}{事前に記録した設定}
+
+本計算はseed
+101--164、64標本、各振幅122開始位相で計488対。固定点の標本37、周期2・3・4・5の標本は13・1・9・4。パルスの一更新だけ場を変え、以後は両系列を同じhで更新。自由更新128回を上限に、順序付き状態対の再出現で将来を確定し、その後の観測値は検出周期を反復して読む。全員一致は以後も一致。同じ対照周期上の異なる状態なら位相ずれ、それ以外の循環なら別アトラクタである。
+
+\begin{longtable}[]{@{}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 12\tabcolsep) * \real{0.1428}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 12\tabcolsep) * \real{0.1428}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 12\tabcolsep) * \real{0.1428}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 12\tabcolsep) * \real{0.1428}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 12\tabcolsep) * \real{0.1428}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 12\tabcolsep) * \real{0.1428}}
+  >{\raggedleft\arraybackslash}p{(\columnwidth - 12\tabcolsep) * \real{0.1428}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedleft
+一様パルス
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+応答seed／64
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+持続応答seed／64
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+無応答位相対
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+再一致対
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+位相ずれ対
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedleft
+別アトラクタ対
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0.01 & 7 & 3 & 110 & 4 & 8 & 0 \\
+0.03 & 19 & 10 & 96 & 10 & 11 & 5 \\
+0.05 & 28 & 14 & 80 & 19 & 14 & 9 \\
+0.10 & 40 & 22 & 57 & 26 & 24 & 15 \\
+\end{longtable}
+
+左2列は少なくとも一位相で該当したseed数、右4列は位相対数である。各振幅とも未確定0件。振幅0.05で応答した42対に限ると、再一致まで1更新14対、2更新4対、14更新1対、持続23対。応答直後にA=0の343対はすべて無応答で、正規化Rを欠測とした。追跡中にはAがゼロかつ異なるIDが残る時点が、重複周期を除く保存行で49件あった。全員一致はハミング距離ゼロで判定した。
+
+振幅0.05で応答した位相対の平均 \textbar A(Nd)/A(0)\textbar{} は
+Nd=1,2,4,8,16 で0.661, 0.518, 0.631, 0.589,
+0.542。これは位相対の記述平均で、独立標本数は64。seed
+104の位相1はゼロ射影を経て再増大し、第14自由更新で完全一致した。seed
+164・振幅0.10の初期3点は1/3、1/6、1/12と半減するが、次は完全一致する。再一致までの点数が少ない例と、符号反転・周期持続例が混在し、安定した推定窓を確保できない。微視的
+\ensuremath{\varepsilon}
+は対応未判定とした。閉包のhspはこの実験の設定に使っていない。\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/binary.csv}{分類・各移動時刻の残留}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/response_rates.csv}{seed単位の率}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/binary_trace.csv}{更新ごとの射影・ハミング距離・差分ID}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/binary_response.svg}{図4　分類と自由応答}
+
+\subsection{位相、空間排他、退出への接続}\label{ux4f4dux76f8ux7a7aux9593ux6392ux4ed6ux9000ux51faux3078ux306eux63a5ux7d9a}
+
+無摂動の12条件（乱数配置）と3密度条件を200試行まで再現し、全時刻の三分類と累積退出を保存値に照合した。停止者の予測には§16
+(16.1)と既存の phase\_prediction
+を使用。周期への入口を\ensuremath{\mu}、周期をpとすると、移動が参照する位相は (tNd\ensuremath{-}\ensuremath{\mu})
+mod p。反復で得る異なる位相数は
+p/gcd(p,Nd)。その全位相で\ensuremath{-}となる最も出口側の人は動かず、そこから後方は追い越せない。前方の各人には＋位相があり、先頭になれば順に退出する。対応表ではパルス直後の対照更新を移動が読む位相に合わせ、パルス前の位相も別記した。
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{seed
+  102、h=0}。Nd=1は両位相0,1を読み、P08より前の16人が退出した。Nd=2・4は位相1だけを読み、先頭P24が停止して退出0人。排他停止は200試行で383、2,562、2,564人回。h=0のパルスは計測対象外なので、その緩和との対応は未判定。
+\item
+  \textbf{同じseed、h=0.35}。Nd=1・2・4で周期4の訪問位相は順に
+  0,1,2,3／0,2／2。共通の恒久停止者P08により、最終退出はすべて16人。自然な意思停止は403／400／400人回、排他停止は1,195／1,198／1,210人回、最長の連続意思停止は各200試行（窓端）。一様パルス0.05には全開始位相が無応答だった。
+\item
+  \textbf{固定点のseed
+  101と103、h=0.35}。同じパルスで101は別アトラクタに移り、103は2更新で再一致。自然輸送ではどちらも先頭P24が止まり、Nd=1・2・4すべて最終退出0人。パルス後の持続性だけでは退出差を識別できない。
+\item
+  \textbf{配置の効果}。seed
+  102、h=0.35、Nd=1の人口区間右端96、出口113を固定した。密度0.25,0.50,0.75で先頭の距離は17セル、最後尾の距離は109,63,47セル。排他停止は1,115／1,184／1,273人回、同一配置の全員＋対照は0／0／192人回。最終退出は各16人。自然意思が共通でも、密度変更により距離と旧配置の占有がともに変わる。\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/transport.csv}{対応表}
+  ／
+  \href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/moves.csv}{各試行の累積退出}
+  ／
+  \href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/people.csv}{各IDの距離・初歩・退出・対照}
+  ／
+  \href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/transport_phase.svg}{図5　同じ移動時計での退出}
+\end{itemize}
+
+連続停止区間は、在系の前後に他者がいない物理順序の二人について、移動直前の後方＋・前方\ensuremath{-}が連続する最大区間とした。間に空セルがある区間も保存し、実際にセルが接する部分だけを別表にした。§15
+(15.1--15.3)、付録Dの間隔恒等式より、前方の変位が0の間、後方は1試行に1セル、最大gセル進める。K試行の移動数は
+min(K,g)、従って区間内の排他数は
+K\ensuremath{-}min(K,g)=max(0,K\ensuremath{-}g)。K\ensuremath{\geq}gなら開始配置からg更新後に接触し、K=gでは区間内に排他はまだない。前方が＋に戻る試行でも旧セルが塞がればもう一度止まる。
+
+実測584区間の全件で区間内の式と一致し、6,249人回の排他を数えた。このうち開始時から、または追いついた後に接触状態で条件を満たした区間は310件。解除試行に別計上した排他は72件。符号変化で終了554件、観測端で右打切り30件、退出打切り0件。二人系(g,d)=(2,2)も再実行し、時刻2で隣接、第3試行に初排他、合計1回を確認した。局所の位置差が最終退出に残るかについては既存のP16自然停止解除を照合した。最初の2試行の意思停止を解除すると本人の排他が17\ensuremath{\to}19回となり、退出はともに第52試行。後続者の退出時刻差も0だった。\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/intervals.csv}{区間と解除試行}
+／
+\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/contacts.csv}{物理セルが接する区間}
+／ 既存のP16個人別照合
+
+\subsection{今回の追記　有限サイズで確認できた時間尺度}\label{ux4ecaux56deux306eux8ffdux8a18-ux6709ux9650ux30b5ux30a4ux30baux3067ux78baux8a8dux3067ux304dux305fux6642ux9593ux5c3aux5ea6}
+
+社会格子の人数は \(N=24\)、相互作用の打切りは \(R=4\)
+である。一様入力では \(\sum_r K_r u=u\)
+なので、閉包の一様軌道は正確に一変数写像に従う。したがって一様緩和の時間交差には空間尺度の分離を要しない。一方、\((\xi/R)(N/\xi)=6\)
+であり、二つの倍率の小さい方は最大でも \(\sqrt{6}\)
+である。最小非零波数でも \(q_{\min}R=2\pi R/N\simeq1.05\)
+となり、長波長展開の条件 \(qR\ll1\) を満たす非零波数は存在しない。
+
+\subsubsection{一様モードと最長波長モードの比較}\label{ux4e00ux69d8ux30e2ux30fcux30c9ux3068ux6700ux9577ux6ce2ux9577ux30e2ux30fcux30c9ux306eux6bd4ux8f03}
+
+周期格子上で規格化した有限核の線形理論を用いる（研究ノート第7、9節）。一更新の固有値は
+\[
+\lambda(q)=\lambda(0)\widehat K_R(q),\qquad
+\widehat K_R(q)=\frac{\sum_{r=1}^{4} r^{-1.2}\cos(qr)}
+{\sum_{r=1}^{4} r^{-1.2}}.
+\] \(q=2\pi/24\) を代入すると \(\widehat K_R(q)=0.85970\)
+である。\(\delta=10^{-5}\)、\(N_{\rm d}=16\)
+の一様残留率の実測値0.9252を用いると、非一様モードの線形予測は
+\(0.9252(0.85970)^{16}\simeq0.082\)
+となる。前者は全体が同じ方向にずれた成分、後者は社会格子を一周する最も緩やかな空間的偏りである。後者の8.2\%は本条件での直接測定を待つ値である。
+
+\begin{center}\begin{minipage}{0.92\linewidth}\small
+\textbf{図3　同じ移動時刻に残る二つの空間モード}\\
+一様（実測）\quad {\color{blue!70!black}\rule{74.02mm}{2.5mm}} 92.52\%\\
+最長波長（予測）\quad {\color{orange!80!black}\rule{6.56mm}{2.5mm}} 約8.2\%\\
+棒の長さは初期振幅に対する残留率を示す。両者とも $\delta=10^{-5}$，$N_{\rm d}=16$。橙の値は有限核の線形予測であり，この外場での直接測定は今後の課題である。
+\end{minipage}\end{center}
+\subsubsection{次回の検証}\label{ux6b21ux56deux306eux691cux8a3c}
+
+まず同じ安定枝・外場で二種類の微小摂動を別々に与え、一移動後に92.5\%と8.2\%という差が現れるかを測る。次に打切りを固定して人数を増やし、同じ波数での比較と各人数での最小波数の比較を分ける。局所外場への空間応答から独立に長さを測定し、系長を変えても応答が収束する範囲を調べる。微視的二値模型の停止寿命や退出遅延に閉包の緩和時間を結びつける段階は未検証である。
+
+出典：\href{https://github.com/Kaito-Ikuma/add_move_sim/blob/main/outputs/timescale_ratio/results.md}{既存の進捗結果・実験条件・テスト記録}。スピノーダル緩和の背景は
+\href{https://doi.org/10.1103/PhysRevE.81.011135}{Mori, Miyashita and
+Rikvold (2010)}。有限核での数値予測は本模型の線形化に基づく。
+
+\end{document}
