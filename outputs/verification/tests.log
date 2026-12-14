@@ -1,0 +1,49 @@
+test_independence_at_every_update_and_influence_after_exit (test_coupled.CouplingTests.test_independence_at_every_update_and_influence_after_exit) ... ok
+test_kernel_and_seeded_directed_disorder (test_coupled.CouplingTests.test_kernel_and_seeded_directed_disorder) ... ok
+test_last_decision_drives_move_and_saved_frames_match (test_coupled.CouplingTests.test_last_decision_drives_move_and_saved_frames_match) ... ok
+test_ties_and_synchronous_swap (test_coupled.CouplingTests.test_ties_and_synchronous_swap) ... ok
+test_right_aligned_placements_and_pure_transport (test_density.DensityTests.test_right_aligned_placements_and_pure_transport) ... ok
+test_absorbing_invariants_at_each_time (test_movement.MovementTests.test_absorbing_invariants_at_each_time) ... ok
+test_adjacent_people_use_old_occupancy (test_movement.MovementTests.test_adjacent_people_use_old_occupancy) ... ok
+test_exit_blocks_follower_for_the_same_trial (test_movement.MovementTests.test_exit_blocks_follower_for_the_same_trial) ... ok
+test_periodic_flows (test_movement.MovementTests.test_periodic_flows) ... 
+密度 0.25 | 移動 36 回 | 流量 0.25（理論 0.25） | 一人当たり移動率 1（理論 1）
+
+密度 0.50 | 移動 72 回 | 流量 0.50（理論 0.50） | 一人当たり移動率 1（理論 1）
+
+密度 0.75 | 移動 36 回 | 流量 0.25（理論 0.25） | 一人当たり移動率 1/3（理論 1/3）
+ok
+test_spaced_people_finish_after_length_plus_one_minus_rear_position (test_movement.MovementTests.test_spaced_people_finish_after_length_plus_one_minus_rear_position) ... ok
+test_saved_open_trajectory_matches_runtime_and_hand_calculation (test_movement.TrajectoryTests.test_saved_open_trajectory_matches_runtime_and_hand_calculation) ... ok
+test_cap_keeps_final_unknown_and_observed_count_separate (test_phase_prediction.PhasePredictionTests.test_cap_keeps_final_unknown_and_observed_count_separate) ... ok
+test_leader_moves_on_rare_positive_phase (test_phase_prediction.PhasePredictionTests.test_leader_moves_on_rare_positive_phase) ... ok
+test_no_permanent_blocker_under_synchronous_exclusion (test_phase_prediction.PhasePredictionTests.test_no_permanent_blocker_under_synchronous_exclusion) ... ok
+test_precycle_exit_is_counted_and_frontmost_negative_blocks (test_phase_prediction.PhasePredictionTests.test_precycle_exit_is_counted_and_frontmost_negative_blocks) ... ok
+test_initially_adjacent_without_forced_stop (test_stop_propagation.FiniteStopTests.test_initially_adjacent_without_forced_stop) ... ok
+test_reclassification_without_exit_delay (test_stop_propagation.FiniteStopTests.test_reclassification_without_exit_delay) ... ok
+test_resume_still_blocks_follower (test_stop_propagation.FiniteStopTests.test_resume_still_blocks_follower) ... ok
+test_separated_at_restart (test_stop_propagation.FiniteStopTests.test_separated_at_restart) ... ok
+test_touch_on_final_stop (test_stop_propagation.FiniteStopTests.test_touch_on_final_stop) ... ok
+test_first_free_update (test_timescale_ratio.RatioChecks.test_first_free_update) ... ok
+test_observed_brackets (test_timescale_ratio.RatioChecks.test_observed_brackets) ... ok
+test_response_denominator (test_timescale_ratio.RatioChecks.test_response_denominator) ... ok
+test_sampling_after_nd_updates (test_timescale_ratio.RatioChecks.test_sampling_after_nd_updates) ... ok
+test_shift_and_limit (test_timescale_ratio.RatioChecks.test_shift_and_limit) ... ok
+test_only_complete_evacuation_can_be_padded (test_transport.TransportTests.test_only_complete_evacuation_can_be_padded) ... ok
+test_selection_uses_earliest_peak_then_smallest_nd (test_transport.TransportTests.test_selection_uses_earliest_peak_then_smallest_nd) ... ok
+test_separate_social_and_physical_cycles (test_transport.TransportTests.test_separate_social_and_physical_cycles) ... ok
+test_transient_difference_with_identical_endpoints (test_transport.TransportTests.test_transient_difference_with_identical_endpoints) ... ok
+test_clock_input_verified_against_repository (verification.test_validation.ValidationTests.test_clock_input_verified_against_repository) ... ok
+test_early_boundary_does_not_cancel_future_pulse (verification.test_validation.ValidationTests.test_early_boundary_does_not_cancel_future_pulse) ... ok
+test_equal_mean_is_not_reunion (verification.test_validation.ValidationTests.test_equal_mean_is_not_reunion) ... ok
+test_horizon_and_censor (verification.test_validation.ValidationTests.test_horizon_and_censor) ... ok
+test_kernel_and_modes (verification.test_validation.ValidationTests.test_kernel_and_modes) ... ok
+test_offset_replay (verification.test_validation.ValidationTests.test_offset_replay) ... ok
+test_prefix_and_rare_progress (verification.test_validation.ValidationTests.test_prefix_and_rare_progress) ... ok
+test_reunion_keeps_the_position (verification.test_validation.ValidationTests.test_reunion_keeps_the_position) ... ok
+test_ties_at_both_ends (verification.test_validation.ValidationTests.test_ties_at_both_ends) ... ok
+
+----------------------------------------------------------------------
+Ran 38 tests in 0.065s
+
+OK
